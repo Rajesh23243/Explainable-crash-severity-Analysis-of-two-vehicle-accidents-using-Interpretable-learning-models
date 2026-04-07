@@ -1,0 +1,39 @@
+{% extends "Base.html" %}
+{% load static %}
+{% block main %}
+
+<style>
+  /* Fullscreen accident background like Netflix */
+  .home-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -9999;
+    background-image: url("https://tse2.mm.bing.net/th/id/OIP.EojAW2dDcwD0AX8z18gPIQHaE8?rs=1&pid=ImgDetMain&o=7&rm=3");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+
+  /* Dark overlay for smooth Netflix look */
+  .home-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.65);
+    z-index: -9998;
+  }
+
+  /* Center content (optional, can leave empty) */
+  .home-center {
+    width: 100%;
+    height: calc(100vh - 60px);
+  }
+</style>
+
+<div class="home-bg"></div>
+<div class="home-overlay"></div>
+
+<div class="home-center">
+    <!-- NOTHING INSIDE (no title, clean Netflix look) -->
+</div>
+
+{% endblock %}

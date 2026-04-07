@@ -1,0 +1,213 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block main %}
+
+<!-- Full-page accident background (Netflix-style) -->
+<style>
+  /* background root (behind everything) */
+  .about-hero-root {
+    position: fixed;
+    inset: 0;
+    z-index: -9999;
+    background-size: cover;
+    background-position: center center;
+    background-repeat: no-repeat;
+    transition: background-image 700ms ease-in-out;
+  }
+
+  /* dark overlay to ensure readability of the white card */
+  .about-hero-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: -9998;
+    background: rgba(0,0,0,0.60);
+    transition: background 300ms ease-in-out;
+  }
+
+  /* keep your container on top as-is */
+  .about-front {
+    position: relative;
+    z-index: 2; /* above the hero and overlay */
+  }
+
+  /* small responsive safety for the card's translucency if you want */
+  @media (max-width: 576px) {
+    .about-front .container { padding: 1rem; }
+  }
+</style>
+
+<!-- Hero background elements (inserted before the content so it's visually behind) -->
+<div id="aboutHeroRoot" class="about-hero-root" aria-hidden="true"></div>
+<div id="aboutHeroOverlay" class="about-hero-overlay" aria-hidden="true"></div>
+
+<!-- keep your original content exactly (wrapped in about-front so z-index is correct) -->
+<div class="about-front">
+  <div class="container bg-white text-dark p-5 rounded shadow-lg mt-4 mb-5">
+
+    <!-- Logo (local uploaded file) -->
+    <div class="text-center mb-4">
+      <img src="http://ecodelearingsoftwareservices.com/assets/images/logo/logo.svg"
+           alt="Logo"
+           style="max-height:100px; object-fit:contain;" />
+    </div>
+
+    <!-- ABOUT CONTENT (this entire block will be replaced by the live updater) -->
+    <div id="about-content">
+      <h3 class="text-center mb-4 text-primary fw-bold">About Us</h3>
+
+      <p class="lead text-center text-muted mb-4">
+        Over <strong>09 Years</strong> of Professional Experience in Empowering
+        Research and Innovation
+      </p>
+
+      <p>
+        Our approach to project development is distinct and deeply rooted in
+        <strong>research and development</strong>. We believe that meaningful
+        innovation comes from continuous learning, experimentation, and adaptation.
+        With more than nine years of professional experience, our journey has always
+        been guided by a passion for knowledge and a drive to help others reach
+        academic and professional excellence.
+      </p>
+
+      <p>
+        Our vision is bold: to redefine methodologies through a future-forward lens.
+        This ambition is backed by our unwavering focus on <strong>R&D</strong>,
+        ensuring every solution we offer is robust, innovative, and impactful.
+        Whether it’s academic support, technical consulting, or publication
+        services, our team is dedicated to delivering excellence.
+      </p>
+
+      <p>
+        <strong>Our mission:</strong> To enable world-class companies and
+        individuals to enhance productivity, performance, and success—driven by
+        knowledge and supported by people.
+      </p>
+
+      <div class="mt-5">
+        <h5 class="mb-3 text-secondary fw-semibold">Our Core Services</h5>
+        <ul class="list-group list-group-flush border rounded">
+          <li class="list-group-item"><span class="text-success fw-bold">✔</span> Paper Write-Up Assistance</li>
+          <li class="list-group-item"><span class="text-success fw-bold">✔</span> International Journal Paper Publication</li>
+          <li class="list-group-item"><span class="text-success fw-bold">✔</span> Plagiarism Check and Removal</li>
+          <li class="list-group-item"><span class="text-success fw-bold">✔</span> Full P.H.D Thesis and Research Support</li>
+        </ul>
+      </div>
+
+      <div class="text-center mt-5">
+        <p class="mb-2 fw-semibold">Visit our full site for more:</p>
+        <a href="http://ecodelearingsoftwareservices.com/about-us.html"
+           class="btn btn-outline-primary btn-lg shadow-sm"
+           target="_blank">
+          www.ecodelearingsoftwareservices.com
+        </a>
+      </div>
+    </div>
+    <!-- /#about-content -->
+
+    <div class="text-center mt-3 text-muted small">
+      <span id="about-last-updated">Last checked: just now</span>
+    </div>
+  </div>
+</div>
+<!-- /.about-front -->
+
+<!-- Live update script: polls the server and replaces #about-content HTML when it changes -->
+<script>
+(function () {
+  const POLL_INTERVAL_MS = 5000; // 5 seconds (keeps your existing interval)
+  const endpoint = "{% url 'api_about_content' %}"; // unchanged
+  let lastHash = null;
+
+  // small set of accident-themed images (you can add/remove URLs)
+  const accidentImages = [
+    "https://tse1.mm.bing.net/th/id/OIP.eBAWkWrXaxmet5IdswTTQwHaFW?pid=ImgDet&w=184&h=133&c=7&dpr=1.3&o=7&rm=3",
+    "https://tse2.mm.bing.net/th/id/OIP.-rSzOxx7BBJqZGI60ng1EgAAAA?pid=ImgDet&w=184&h=276&c=7&dpr=1.3&o=7&rm=3",
+    "https://tse2.mm.bing.net/th/id/OIP.LtBfWTVaFzIQxz7lw_rVywHaHa?pid=ImgDet&w=184&h=184&c=7&dpr=1.3&o=7&rm=3",
+    "https://th.bing.com/th/id/R.2b0ccae89128bc2ea5ca84ef50b8f3b8?rik=vGDveu3qjSIIFA&riu=http%3a%2f%2fgetwallpapers.com%2fwallpaper%2ffull%2fa%2fb%2fc%2f934200-car-crash-wallpaper-1920x1080-for-computer.jpg&ehk=QR8qFx2bZKmCP%2fCBxY9ADh%2fE0kRRsBEd4T6WwILC8Kc%3d&risl=&pid=ImgRaw&r=0"
+  ];
+
+  // Utility: compute a simple hash from a string (fast, non-cryptographic)
+  function simpleHash(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+    }
+    return (h >>> 0).toString(16);
+  }
+
+  // Background helpers
+  const hero = document.getElementById('aboutHeroRoot');
+  const overlay = document.getElementById('aboutHeroOverlay');
+
+  function setBackgroundByUrl(url) {
+    if (!hero) return;
+    // use CSS url with quotes (safe)
+    hero.style.backgroundImage = `url("${url}")`;
+  }
+
+  function setRandomBackground() {
+    if (!hero || accidentImages.length === 0) return;
+    const idx = Math.floor(Math.random() * accidentImages.length);
+    setBackgroundByUrl(accidentImages[idx]);
+  }
+
+  // rotate background every 12 seconds
+  let rotateTimer = null;
+  function startBackgroundRotation() {
+    // initial set
+    setRandomBackground();
+    // clear existing
+    if (rotateTimer) clearInterval(rotateTimer);
+    rotateTimer = setInterval(() => setRandomBackground(), 12000);
+  }
+
+  // Expose small function to be called from outside if needed
+  window.triggerAboutBackgroundChange = function () { setRandomBackground(); };
+
+  async function fetchAbout() {
+    try {
+      const res = await fetch(endpoint, { cache: 'no-store' });
+      if (!res.ok) throw new Error('Network response not ok: ' + res.status);
+      const payload = await res.json();
+      // payload = { html: "<div>...</div>", contentHash: "abcd1234", updatedAt: "2025-..." }
+      const { html, contentHash, updatedAt } = payload;
+
+      // when content changes, update DOM and also change background (so visuals update together)
+      if (!contentHash) {
+        const computed = simpleHash(html || '');
+        if (computed !== lastHash) {
+          document.getElementById('about-content').innerHTML = html;
+          lastHash = computed;
+          setRandomBackground(); // change background on content change
+        }
+      } else if (contentHash !== lastHash) {
+        document.getElementById('about-content').innerHTML = html;
+        lastHash = contentHash;
+        setRandomBackground(); // change background on content change
+      }
+
+      // update last checked text
+      const tEl = document.getElementById('about-last-updated');
+      if (tEl) tEl.textContent = 'Last checked: ' + (updatedAt || new Date().toLocaleString());
+    } catch (err) {
+      console.warn('About live update failed:', err);
+    } finally {
+      // schedule next poll
+      setTimeout(fetchAbout, POLL_INTERVAL_MS);
+    }
+  }
+
+  // start everything when DOM ready
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+      startBackgroundRotation();
+      fetchAbout();
+    });
+  } else {
+    startBackgroundRotation();
+    fetchAbout();
+  }
+})();
+</script>
+
+{% endblock %}

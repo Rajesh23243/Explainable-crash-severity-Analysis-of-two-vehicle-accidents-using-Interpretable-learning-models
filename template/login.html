@@ -1,0 +1,232 @@
+{% extends 'Base.html' %}
+{% load static %}
+{% block main %}
+
+<style>
+  /* ── Background ── */
+  .hero-root {
+    position: fixed; inset: 0; z-index: -9999;
+    background-size: cover; background-position: center;
+    transition: background-image 700ms ease-in-out;
+  }
+  .hero-overlay {
+    position: fixed; inset: 0; z-index: -9998;
+    background: rgba(0,0,0,0.68);
+  }
+
+  /* ── Page wrapper ── */
+  .login-page {
+    min-height: calc(100vh - 60px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 16px 32px;
+  }
+
+  .login-page .page-label {
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.45);
+    margin-bottom: 10px;
+  }
+
+  .login-page .page-title {
+    font-size: 1.6rem;
+    border-radius: 8px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.6);
+    border: 1px solid rgba(255,255,255,0.04);
+    max-width: 460px;
+    width: 100%;
+    background: rgba(0,0,0,0.78);
+    color: #fff;
+  }
+
+  .logo-wrap { text-align:center; margin-bottom:10px; }
+  .logo-wrap img { max-height:72px; object-fit:contain; filter: drop-shadow(0 4px 20px rgba(0,0,0,0.6)); }
+
+  .inLoginForm h4, .inLoginForm p { color: #fff; }
+  .inLoginForm p { color: rgba(255,255,255,0.75); margin-bottom:12px; }
+
+  .inputGroup { display:flex; flex-direction:column; margin-bottom:12px; }
+  .inputGroup label { margin-bottom:6px; font-weight:600; color:#d8d8d8; }
+  .inputGroup input {
+    padding:10px;
+    border:1px solid rgba(255,255,255,0.06);
+    border-radius:6px;
+    background: rgba(255,255,255,0.04);
+    color: #fff;
+    font-size:0.96rem;
+    outline: none;
+  }
+  .inputGroup input::placeholder { color: rgba(255,255,255,0.6); }
+
+  .submitForm {
+    display:inline-block;
+    padding:10px 20px;
+    background:#e50914; /* Netflix red */
+    border:none;
+    border-radius:6px;
+    color:#fff;
+    cursor:pointer;
+    font-weight:700;
+    margin-top:8px;
+  }
+  .submitForm:disabled { opacity:0.6; cursor:not-allowed; }
+
+  .alert { margin-bottom:12px; padding:10px 14px; border-radius:6px; }
+  .alert-success { background:#052e16; color:#9ff3c9; border:1px solid rgba(159,243,201,0.08); }
+  .alert-error { background:#3a0b0b; color:#ffd1d1; border:1px solid rgba(255,200,200,0.06); }
+
+  a.link-muted { color: rgba(255,255,255,0.85); text-decoration: underline; }
+  a.link-muted:hover { color: #fff; text-decoration: none; }
+
+  @media (max-width:600px){
+    .inLoginForm{ max-width: 92%; margin: 0 4%; padding: 20px; }
+  }
+</style>
+
+<!-- Hero background element (will be set by JS) -->
+<div id="heroRoot" class="hero-root" aria-hidden="true"></div>
+<div class="hero-overlay" aria-hidden="true"></div>
+
+<div class="inFormBackground" role="main" aria-labelledby="loginHeading">
+  <div class="inLoginForm" role="region" aria-label="Login form">
+    <div class="logo-wrap" aria-hidden="true">
+      <!-- keep logo image you used -->
+      <img src="https://cdn.dribbble.com/users/1889528/screenshots/7239609/0aba6579301149.5cbf290c5a8dd.jpg" alt="Logo" />
+    </div>
+
+    <h4 id="loginHeading" style="text-align:center;color:#fff;margin-bottom:8px;">Welcome back</h4>
+    <p style="text-align:center;margin-bottom:12px;">Sign in to continue to Software Fraud Prediction</p>
+
+    <div id="login-feedback" aria-live="polite"></div>
+
+    <form id="loginForm" method="post" novalidate>
+      {% csrf_token %}
+
+      <div class="inputGroup">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" placeholder="Enter Username" required autocomplete="username" />
+      </div>
+
+      <div class="inputGroup">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="Enter Password" required autocomplete="current-password" />
+      </div>
+
+      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+        <button id="submitBtn" type="submit" class="submitForm">Login</button>
+        <div style="font-size:0.9rem;color:rgba(255,255,255,0.75);">
+          Don’t have an account? <a href="{% url 'register' %}" class="link-muted">Register</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  // --- Background images list (accident-themed) ---
+  // Replace/add URLs here; first URL is used as default/fallback.
+  const accidentImages = [
+    "https://as1.ftcdn.net/v2/jpg/06/37/38/70/1000_F_637387043_GT8pjsnWOTkHzHyR7BjfoXFiGrUajYGV.jpg",
+    "https://images.pexels.com/photos/210019/pexels-photo-210019.jpeg",  // example accident image
+    "https://images.pexels.com/photos/191941/pexels-photo-191941.jpeg"   // example accident image
+  ];
+
+  const hero = document.getElementById('heroRoot');
+
+  // set initial background (first image) immediately for no-flash
+  if (hero && accidentImages.length) {
+    hero.style.backgroundImage = `url("${accidentImages[0]}")`;
+  }
+
+  // optionally randomize background on each load
+  function setRandomBackground() {
+    if (!hero) return;
+    const idx = Math.floor(Math.random() * accidentImages.length);
+    hero.style.backgroundImage = `url("${accidentImages[idx]}")`;
+  }
+
+  // choose random image on load
+  document.addEventListener('DOMContentLoaded', setRandomBackground);
+
+  // ---------------- keep your existing login JS ----------------
+  const form = document.getElementById('loginForm');
+  const feedback = document.getElementById('login-feedback');
+  const submitBtn = document.getElementById('submitBtn');
+
+  function getCookie(name) {
+    const v = document.cookie.split('; ').find(row => row.startsWith(name + '='));
+    return v ? decodeURIComponent(v.split('=')[1]) : null;
+  }
+  function getCsrfToken() {
+    return getCookie('csrftoken') || (document.querySelector('input[name="csrfmiddlewaretoken"]') || {}).value || '';
+  }
+
+  function showMessage(type, html) {
+    feedback.innerHTML = `<div class="alert ${type === 'success' ? 'alert-success' : 'alert-error'}">${html}</div>`;
+  }
+  function clearMessage(){ feedback.innerHTML = ''; }
+
+  async function handleSubmit(evt) {
+    evt.preventDefault();
+    clearMessage();
+
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+
+    if (!username || !password) {
+      showMessage('error', 'Please enter both username and password.');
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Signing in...';
+
+    const payload = { username, password };
+
+    try {
+      const res = await fetch(window.location.pathname, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken()
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload)
+      });
+
+      const contentType = res.headers.get('Content-Type') || '';
+      let data;
+      if (contentType.includes('application/json')) {
+        data = await res.json();
+      } else {
+        const txt = await res.text();
+        try { data = JSON.parse(txt); } catch(e) { data = { success: res.ok, message: txt }; }
+      }
+
+      if (res.ok && data && data.success) {
+        showMessage('success', data.message || 'Login successful — redirecting...');
+        setTimeout(() => { window.location.href = '/'; }, 600);
+      } else {
+        const msg = (data && (data.message || (data.errors && JSON.stringify(data.errors)))) || 'Login failed. Please try again.';
+        showMessage('error', msg);
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Login';
+      }
+    } catch (err) {
+      console.error('Login request failed', err);
+      showMessage('error', 'Network error — please try again.');
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Login';
+    }
+  }
+
+  form.addEventListener('submit', handleSubmit);
+})();
+</script>
+{% endblock %}

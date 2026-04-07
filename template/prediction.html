@@ -1,0 +1,252 @@
+{% extends 'Base.html' %}
+{% load static %}
+{% block main %}
+
+<style>
+
+  /* ------------------ Global Styles ------------------ */
+
+  .inFormBackground {
+    justify-content: center;
+    align-items: center;
+    margin-top: 60px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .file-upload-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0px 2px 5px rgba(0, 0, 0, 0.05);
+  }
+
+  form {
+    width: 80%;
+    max-width: 500px;
+    margin: 30px auto;
+    padding: 20px;
+    background-color: #f9f9f9;
+    border-radius: 8px;
+    border: 1px solid black;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+  }
+
+  .inputGroup { margin-bottom: 15px; }
+
+  label {
+    font-size: 16px;
+    font-weight: bold;
+    color: #333;
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  input[type="file"] {
+    width: 95%;
+    padding: 10px;
+    border: 2px solid #ccc;
+    border-radius: 4px;
+    cursor: pointer;
+    color: black;
+  }
+
+  .submitForm {
+    background-color: #0ce2d0;
+    color: white;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 5px;
+    font-size: 16px;
+    cursor: pointer;
+    margin: 20px auto;
+    display: block;
+  }
+
+  .submitForm:hover {
+    background-color: #45a049;
+  }
+
+  /* ------------------ Metrics Table ------------------ */
+
+  table {
+    width: 60%;
+    margin: 0 auto 30px auto;
+    border-collapse: collapse;
+    background-color: rgb(255, 255, 255);
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+  }
+
+  th, td {
+    padding: 15px;
+    border-bottom: 1px solid #020101;
+  }
+
+  th {
+    background-color: #0ce2d0;
+    color: #161515 !important;
+  }
+
+  tr:nth-child(even) { background-color: #f2f2f2; }
+  tr:hover { background-color: #ddd; }
+
+  /* 🎯 FINAL FIX → BOTH NAME + NUMBER BLACK */
+  table td {
+      color: #000000 !important;
+      font-weight: 600;
+  }
+
+  /* Make metric names bold */
+  table td:first-child {
+      font-weight: 700 !important;
+  }
+
+  /* ------------------ Prediction Box ------------------ */
+
+  .prediction {
+    width: 90%;
+    max-width: 1000px;
+    margin: 20px auto;
+    max-height: 350px;
+    overflow: auto;
+    background-color: aliceblue;
+    padding: 15px;
+    border-radius: 10px;
+    display: none;
+  }
+
+  /* ------------------ Full Background ------------------ */
+
+  .upload-hero-root {
+    position: fixed;
+    inset: 0;
+    z-index: -9999;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    transition: background-image 700ms ease-in-out;
+  }
+
+  .upload-hero-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: -9998;
+    background: rgba(243, 241, 241, 0.55);
+  }
+
+</style>
+
+
+<!-- Background -->
+<div id="uploadHeroRoot" class="upload-hero-root"></div>
+<div class="upload-hero-overlay"></div>
+
+<div class="inFormBackground">
+
+  {% if messages %}
+    {% for message in messages %}
+      <p style="text-align: center; color: #d9534f">{{ message }}</p>
+    {% endfor %}
+  {% endif %}
+
+  {% if error %}
+    <p style="text-align: center; color: red">{{ error }}</p>
+  {% endif %}
+
+  {% if upload %}
+  <form action="{% url 'upload' %}" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="inputGroup">
+      <label for="file">Upload Dataset</label>
+      <input type="file" id="file" name="file" required>
+    </div>
+    <button class="submitForm">Upload & Split</button>
+  </form>
+  {% endif %}
+
+  {% if split %}
+  <div class="prediction" style="display:block;">
+    <h5 style="text-align: center">Preview of First 10 Training Rows</h5>
+    {{ split|safe }}
+    <p style="text-align:center; font-weight:bold; margin-top:10px;">
+      Train Shape: {{ train_shape }} | Test Shape: {{ test_shape }}
+    </p>
+  </div>
+  {% endif %}
+
+  {% if test %}
+  <form action="{% url 'predict' %}" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="inputGroup">
+      <label for="file">Upload Test File for Prediction</label>
+      <input type="file" id="file" name="file" required>
+    </div>
+    <button class="submitForm">Predict</button>
+  </form>
+  {% endif %}
+
+  {% if algorithm %}
+  <table>
+    <caption style="color: #000; font-weight: bold;">CALCULATION METRICS</caption>
+    <thead>
+      <tr>
+        <th>{{ algorithm }}</th>
+        <th>Score</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Accuracy</td><td>{{ accuracy }}</td></tr>
+      <tr><td>Precision</td><td>{{ precision }}</td></tr>
+      <tr><td>Recall</td><td>{{ recall }}</td></tr>
+      <tr><td>F1 Score</td><td>{{ fscore }}</td></tr>
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if chart_url %}
+  <div style="text-align: center">
+    <h4>Performance Chart</h4>
+    <img src="{{ chart_url }}" style="max-width: 90%; border:1px solid #ccc; padding:10px; background:white;">
+  </div>
+  {% endif %}
+
+  {% if table %}
+  <div class="prediction" style="display:block;">
+    {{ table|safe }}
+  </div>
+  {% endif %}
+
+  {% if predict %}
+  <div class="prediction" id="finalPrediction" style="display:block;">
+    <h5 style="text-align:center">Prediction Results</h5>
+    {{ predict|safe }}
+  </div>
+  {% endif %}
+
+</div>
+
+<!-- Background Rotation Script -->
+<script>
+(function() {
+  const bgImages = [
+    "https://img.freepik.com/premium-photo/front-side-black-car-get-damaged-by-accident-road_926199-2014719.jpg",
+    "https://tse4.mm.bing.net/th/id/OIP.kZDyVJ1ZTtrFiK4TSoPd_gHaEJ?w=626&h=351&rs=1&pid=ImgDetMain&o=7&rm=3",
+    "https://img.freepik.com/premium-photo/collision-two-cars-accident-damage-vehicle-speeding-road-drunk-driving-crash-car_86390-15326.jpg"
+  ];
+
+  const hero = document.getElementById("uploadHeroRoot");
+
+  function changeBackground() {
+    const i = Math.floor(Math.random() * bgImages.length);
+    hero.style.backgroundImage = `url("${bgImages[i]}")`;
+  }
+
+  changeBackground();
+  setInterval(changeBackground, 12000);
+})();
+</script>
+
+{% endblock %}

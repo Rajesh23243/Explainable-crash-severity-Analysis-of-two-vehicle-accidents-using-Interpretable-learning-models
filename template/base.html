@@ -1,0 +1,411 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Explainable Crash Severity Analysis of Two-Vehicle Accidents Using Interpretable Learning Models</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg-default: linear-gradient(135deg,#7f8a7e,#c4ec35);
+      --bg-rf: linear-gradient(135deg,#0ba360 30%,#3cba92 100%);
+      --bg-xgb: linear-gradient(135deg,#ff9966 30%,#ff5e62 100%);
+      --bg-dt: linear-gradient(135deg,#f6d365 30%,#fda085 100%);
+      --bg-svm: linear-gradient(135deg,#1e3c72 30%,#2a5298 100%);
+      --bg-transition-duration: 900ms;
+
+      --nav-link-color: #ffffff;
+      --nav-link-hover: #00f7ff;
+      --nav-link-active-bg: rgba(255,255,255,0.04);
+      --nav-clock-color: #cfefff;
+    }
+
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%}
+    body{
+      font-family:'Roboto',sans-serif;
+      min-height:100vh;
+      color:#f1f1f1;
+      display:flex;
+      flex-direction:column;
+      scroll-behavior:smooth;
+      position:relative;
+    }
+
+    /* animated background for staff */
+    body::before{
+      content:"";
+      position:fixed;inset:0;z-index:-9999;
+      background:var(--bg-default);
+      background-size:400% 400%;
+      transition:background var(--bg-transition-duration) ease, opacity var(--bg-transition-duration) ease;
+      filter:saturate(1.05) contrast(1.03);
+      will-change:background; opacity:1;
+    }
+    body.public-bg::before{
+      background:#000!important; background-size:100% 100% !important; animation:none!important; transition:none!important;
+    }
+    @keyframes bgMove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+    body.model-rf::before{ background:var(--bg-rf); animation:bgMove 10s ease infinite; }
+    body.model-xgboost::before{ background:var(--bg-xgb); animation:bgMove 10s ease infinite; }
+    body.model-dt::before{ background:var(--bg-dt); animation:bgMove 10s ease infinite; }
+    body.model-svm::before{ background:var(--bg-svm); animation:bgMove 10s ease infinite; }
+
+    .bg-dim{position:relative}
+    .bg-dim::after{ content:""; position:fixed; inset:0; z-index:-9998; background:rgba(0,0,0,0.18); pointer-events:none; }
+
+    /* NAVBAR */
+    .custom-navbar{
+      backdrop-filter:blur(12px);
+      background:rgba(255,255,255,0.06);
+      border-bottom:1px solid rgba(255,255,255,0.04);
+      padding:12px 18px;
+      transition:all 0.25s ease-in-out;
+      z-index:9999;
+    }
+    .custom-navbar .navbar-brand{ font-size:1.55rem; letter-spacing:1px; color:#fff; font-weight:700; display:flex; align-items:center; gap:10px; }
+    .brand-highlight{ color:var(--nav-link-hover); text-shadow:0 0 12px var(--nav-link-hover); }
+
+    .custom-navbar .nav-link.cool-link{
+      color:var(--nav-link-color) !important; font-weight:500; position:relative; padding:6px 10px;
+      transition:color 220ms ease, background 220ms ease;
+    }
+    .custom-navbar .nav-link.cool-link::after{
+      content:""; position:absolute; left:0; bottom:-2px; width:0; height:2px;
+      background:var(--nav-link-hover); transition:0.35s; box-shadow:0 0 8px var(--nav-link-hover);
+    }
+    .custom-navbar .nav-link.cool-link:hover::after{ width:100% }
+    .custom-navbar .nav-link.cool-link:hover{
+      color:var(--nav-link-hover) !important; background:var(--nav-link-active-bg); border-radius:6px;
+    }
+
+    .nav-btn-logout{ color:#ff6b6b !important; font-weight:700; border-radius:8px; padding:6px 10px; background:rgba(255,255,255,0.02); }
+    .custom-navbar.shrink{ padding:8px 14px; box-shadow:0 6px 18px rgba(0,0,0,0.25); backdrop-filter:blur(14px); transform:translateY(-2px); }
+
+    #realTimeClock{ color:var(--nav-clock-color); font-weight:600; cursor:default; }
+
+    /* HERO / CARDS / BUTTONS */
+    .scroll-heading{
+      width:100%; overflow:hidden; white-space:nowrap; box-sizing:border-box;
+      font-size:2rem; font-weight:700; text-shadow:2px 2px 12px rgba(0,0,0,0.7); color:#fff; margin-bottom:1.5rem; padding:0 .5rem;
+    }
+    .scroll-heading span{ display:inline-block; padding-left:100%; animation:scrollText 18s linear infinite; }
+    @keyframes scrollText{ 0%{transform:translateX(0%)} 100%{transform:translateX(-100%)} }
+
+    .hero-img{
+      max-height:380px; width:100%; max-width:1000px; border-radius:20px; border:4px solid rgba(255,255,255,0.18);
+      box-shadow:0 10px 25px rgba(0,0,0,0.35); transition:box-shadow .35s, transform .35s; display:block; margin:0 auto;
+      animation:floatY 6s ease-in-out infinite; transform-origin:center;
+    }
+    @keyframes floatY{ 0%{transform:translateY(0) scale(1)} 50%{transform:translateY(-10px) scale(1.01)} 100%{transform:translateY(0) scale(1)} }
+    .hero-img:hover{ animation-play-state:paused; transform:scale(1.035) translateY(-6px); box-shadow:0 22px 50px rgba(0,0,0,0.45) }
+
+    .card{ background-color:rgba(255,255,255,0.95); color:#333; border-radius:20px; box-shadow:0 8px 20px rgba(0,0,0,0.15); transition: transform .3s, box-shadow .3s; }
+    .card:hover{ transform:translateY(-5px); box-shadow:0 15px 40px rgba(0,0,0,0.25) }
+
+    .btn-custom{ border-radius:14px; font-weight:500; padding:.6rem 1.6rem; color:#fff; min-width:180px; position:relative; overflow:hidden; transition:all .3s ease; z-index:1; }
+    .btn-custom::before{ content:""; position:absolute; top:-50%; left:-50%; width:200%; height:200%; background:rgba(255,255,255,0.08); transform:rotate(45deg); transition:all .5s ease; opacity:0; z-index:0; }
+    .btn-custom:hover::before{ top:-10%; left:-10%; opacity:1 }
+
+    footer{ margin-top:auto; background-color:#1b1e28; padding:30px 0; color:#bbb; font-size:.9rem; text-align:center; }
+    footer a{ color:#bbb; text-decoration:none; transition:color .3s } footer a:hover{ color:#fff }
+
+    /* NAV ICONS (inline SVGs will be placed in HTML) */
+    .nav-icon{ width:20px; height:20px; display:inline-block; vertical-align:middle; margin-right:8px; opacity:0.95; }
+    .nav-label{ vertical-align:middle; }
+
+    /* DYNAMIC BG & overlays */
+    body.dynamic-bg{ transition:background 1.2s ease-in-out; background-size:cover !important; }
+    .bg-dim::after{ content:""; position:fixed; inset:0; z-index:-9998; background:rgba(0,0,0,0.18); pointer-events:none }
+
+    /* RESPONSIVE */
+    @media (max-width:768px){ .scroll-heading{font-size:1.4rem} .hero-img{max-height:220px} .btn-custom{padding:.5rem 1.2rem; font-size:.95rem; min-width:140px} }
+    @media (max-width:420px){ .custom-navbar .nav-link.cool-link{ padding:8px 12px } .nav-icon{ width:18px; height:18px; margin-right:6px } .nav-label{ display:none } }
+  </style>
+</head>
+
+<body class="bg-dim dynamic-bg {% if not user.is_authenticated %}public-bg{% endif %}"
+      data-authenticated="{% if user.is_authenticated %}true{% else %}false{% endif %}"
+      data-is-staff="{% if user.is_authenticated and user.is_staff %}true{% else %}false{% endif %}">
+
+  <!-- NAVBAR -->
+  <nav class="navbar navbar-expand-lg custom-navbar">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-bold" href="{% url 'home' %}">
+        <span class="brand-highlight">Severity Analysis</span>
+      </a>
+
+      <button class="navbar-toggler shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse justify-content-end" id="navbarNav">
+        <ul class="navbar-nav align-items-center gap-2">
+          {% if not user.is_authenticated %}
+            <!-- Home -->
+            <li class="nav-item">
+              <a class="nav-link cool-link" href="{% url 'home' %}" data-nav="home" aria-label="Home">
+                <span class="nav-icon" aria-hidden="true" title="Home">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M12 3l9 8h-3v8h-12v-8h-3l9-8z"/></svg>
+                </span>
+                <span class="nav-label">Home</span>
+              </a>
+            </li>
+
+            <!-- About -->
+            <li class="nav-item">
+              <a class="nav-link cool-link" href="{% url 'about' %}" data-nav="about" aria-label="About">
+                <span class="nav-icon" aria-hidden="true" title="About">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                </span>
+                <span class="nav-label">About</span>
+              </a>
+            </li>
+
+            <!-- Register -->
+            <li class="nav-item">
+              <a class="nav-link cool-link" href="{% url 'register' %}" data-nav="register" aria-label="Register">
+                <span class="nav-icon" aria-hidden="true" title="Register">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5z"/></svg>
+                </span>
+                <span class="nav-label">Register</span>
+              </a>
+            </li>
+
+            <!-- Login -->
+            <li class="nav-item">
+              <a class="nav-link cool-link" href="{% url 'login' %}" data-nav="login" aria-label="Login">
+                <span class="nav-icon" aria-hidden="true" title="Login">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M10 17l5-5-5-5v10zM19 3h-8v2h8v14h-8v2h8a2 2 0 002-2V5a2 2 0 00-2-2z"/></svg>
+                </span>
+                <span class="nav-label">Login</span>
+              </a>
+            </li>
+
+          {% else %}
+            <!-- Authenticated: Home -->
+            <li class="nav-item">
+              <a class="nav-link cool-link" href="{% url 'home' %}" data-nav="home" aria-label="Home">
+                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M12 3l9 8h-3v8h-12v-8h-3l9-8z"/></svg></span>
+                <span class="nav-label">Home</span>
+              </a>
+            </li>
+
+            <!-- Logout -->
+            <li class="nav-item">
+              <a id="logoutLink" class="nav-link nav-btn-logout" href="{% url 'logout' %}" data-nav="logout" aria-label="Logout">
+                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M16 13v-2H7V8l-5 4 5 4v-3zM20 3h-8v2h8v14h-8v2h8a2 2 0 002-2V5a2 2 0 00-2-2z"/></svg></span>
+                <span class="nav-label">Logout</span>
+              </a>
+            </li>
+          {% endif %}
+
+          <!-- Real-time clock -->
+          <li class="nav-item"><span id="realTimeClock" class="nav-link" aria-hidden="true"></span></li>
+
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+<div class="container py-5" style="margin-top:80px;">
+  <h2 class="text-center scroll-heading mb-4">
+    <span>Explainable Crash Severity Analysis of Two-Vehicle Accidents Using Interpretable Learning Models</span>
+  </h2>
+
+  <!-- HERO IMAGE WITH YOUR CHROME URL -->
+  <div class="text-center mb-5" id="heroContainer"
+       data-hero="https://as1.ftcdn.net/v2/jpg/06/37/38/70/1000_F_637387043_GT8pjsnWOTkHzHyR7BjfoXFiGrUajYGV.jpg">
+    
+    <img id="heroImage"
+         src="https://as1.ftcdn.net/v2/jpg/06/37/38/70/1000_F_637387043_GT8pjsnWOTkHzHyR7BjfoXFiGrUajYGV.jpg"
+         alt="Crash Analysis Hero"
+         class="img-fluid hero-img" />
+  </div>
+</div>
+
+
+    {% if user.is_authenticated and user.is_staff %}
+    <div class="d-flex flex-wrap justify-content-center gap-3 mb-5">
+      <a href="{% url 'upload' %}" class="btn btn-primary btn-custom">Upload Dataset</a>
+      <a href="{% url 'split' %}" class="btn btn-info btn-custom">Split Data</a>
+
+      <a href="{% url 'train_rf' %}" class="btn btn-success btn-custom" data-model="rf">Train Random Forest</a>
+      <a href="{% url 'train_xgboost' %}" class="btn btn-warning btn-custom" data-model="xgboost">Train XGBoost</a>
+      <a href="{% url 'train_dt' %}" class="btn btn-warning btn-custom" data-model="decision-tree">Train Decision Tree</a>
+      <a href="{% url 'train_lca' %}" class="btn btn-primary btn-custom">Train LCA</a>
+
+      <a href="{% url 'evaluation' %}" class="btn btn-secondary btn-custom">Performance Evaluation</a>
+    </div>
+    {% endif %}
+
+    {% if user.is_authenticated and not user.is_staff %}
+    <div class="d-flex justify-content-center mb-5">
+      <a href="{% url 'predict' %}" class="btn btn-primary btn-custom px-5">Severity Analysis Prediction</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- MAIN -->
+  <div class="container mb-5">
+    {% block main %}
+    <div class="row g-4">
+      <div class="col-md-4"><div class="card p-3"><h5 class="card-title">ML Model Insights</h5><p class="card-text">View performance metrics and visualizations of trained models.</p></div></div>
+      <div class="col-md-4"><div class="card p-3"><h5 class="card-title">Severity Analysis</h5><p class="card-text">Analyze suspicious transactions and risk-based alerts.</p></div></div>
+      <div class="col-md-4"><div class="card p-3"><h5 class="card-title">Data Management</h5><p class="card-text">Upload, split, and manage datasets for improved ML training.</p></div></div>
+    </div>
+    {% endblock %}
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="container text-center">
+      <p class="mb-1">(SPEC) &copy; Severity Analysis of Factors Contributing to Two-vehicle Crashes Based on Interpretability Theory</p>
+      <small>Developed by MADHU, RAJESH, NIKITHA </a> | <a href="#">Privacy Policy</a> | <a href="#">Terms of Service</a></small>
+    </div>
+  </footer>
+
+  <!-- BOOTSTRAP JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- UI Helpers: clock, shrink -->
+  <script>
+    (function(){
+      // navbar shrink on scroll
+      const nav = document.querySelector('.custom-navbar');
+      if (nav) {
+        window.addEventListener('scroll', () => nav.classList.toggle('shrink', window.scrollY > 60), { passive: true });
+      }
+
+      // realtime clock
+      function two(n){ return n<10 ? '0'+n : n; }
+      function updateClock(){ const d=new Date(); const el=document.getElementById('realTimeClock'); if(el) el.textContent = `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`; }
+      updateClock(); setInterval(updateClock, 1000);
+    })();
+  </script>
+
+  <!-- Main app script (voice removed) -->
+  <script>
+  (function(){
+    /* hero wiring (data-hero on container) */
+    function wireHero(){
+      const heroContainer = document.getElementById('heroContainer');
+      const heroImg = document.getElementById('heroImage');
+      if(!heroContainer || !heroImg) return;
+      const heroUrl = heroContainer.getAttribute('data-hero');
+      if(heroUrl) heroImg.src = heroUrl;
+    }
+
+    /* Click sound (WebAudio) - optional */
+    const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
+    function playClickSound(){
+      if(!audioCtx) return;
+      try {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'sine';
+        o.frequency.value = 1000;
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.12, now + 0.001);
+        o.start(now);
+        g.gain.exponentialRampToValueAtTime(0.00001, now + 0.12);
+        o.stop(now + 0.14);
+      } catch(e){ console.warn('audio error', e) }
+    }
+    window.playClickSound = playClickSound;
+
+    function wireButtonSounds(){
+      document.querySelectorAll('.custom-navbar .nav-link, .btn-custom, .btn').forEach(el => {
+        el.addEventListener('click', playClickSound);
+      });
+    }
+
+    /* NAV THEME & MODEL BG */
+    const MODEL_CLASSES = { rf:'model-rf', xgboost:'model-xgboost', dt:'model-dt', svm:'model-svm' };
+    const NAV_THEMES = {
+      default:{navLink:"#ffffff", hover:"#00f7ff", activeBg:"rgba(255,255,255,0.04)", clock:"#ffd9c7"},
+      teal:{navLink:"#e6fffb", hover:"#2bb8ad", activeBg:"rgba(43,184,173,0.08)", clock:"#bff7ef"},
+      sunset:{navLink:"#fff4e6", hover:"#ff7a59", activeBg:"rgba(255,122,89,0.08)", clock:"#ffd9c7"},
+      ocean:{navLink:"#e8f6ff", hover:"#3aa0ff", activeBg:"rgba(58,160,255,0.08)", clock:"#d6f0ff"},
+      dark:{navLink:"#cfcfcf", hover:"#9f9f9f", activeBg:"rgba(255,255,255,0.02)", clock:"#bfbfbf"}
+    };
+    function applyNavTheme(name){
+      if(!name || !NAV_THEMES[name]) name='default';
+      const t = NAV_THEMES[name];
+      const root = document.documentElement;
+      root.style.setProperty('--nav-link-color', t.navLink);
+      root.style.setProperty('--nav-link-hover', t.hover);
+      root.style.setProperty('--nav-link-active-bg', t.activeBg);
+      root.style.setProperty('--nav-clock-color', t.clock);
+      try{ sessionStorage.setItem('navTheme', name); } catch(e){}
+    }
+    window.setNavTheme = applyNavTheme;
+
+    function wireModelButtons(){
+      document.querySelectorAll('[data-model]').forEach(el => {
+        el.addEventListener('click', function(evt){
+          const model = el.getAttribute('data-model');
+          const isAuthenticated = document.body.dataset.authenticated === 'true';
+          const isStaff = document.body.dataset.isStaff === 'true' || document.body.getAttribute('data-is-staff') === 'true';
+          if(isAuthenticated && isStaff){
+            Object.values(MODEL_CLASSES).forEach(c => document.body.classList.remove(c));
+            const cls = MODEL_CLASSES[model];
+            if(cls) document.body.classList.add(cls);
+            try{ sessionStorage.setItem('selectedModelBg', model); }catch(e){}
+          }
+          if(model === 'xgboost') applyNavTheme('sunset');
+          else if(model === 'rf') applyNavTheme('teal');
+          else if(model === 'decision-tree' || model === 'dt') applyNavTheme('ocean');
+          else applyNavTheme('default');
+        });
+      });
+    }
+
+    function restoreSelections(){
+      try {
+        const modelKey = sessionStorage.getItem('selectedModelBg');
+        if(modelKey && MODEL_CLASSES[modelKey]) {
+          document.body.classList.remove('public-bg');
+          document.body.classList.add(MODEL_CLASSES[modelKey]);
+        }
+      } catch(e){}
+      try {
+        const stored = sessionStorage.getItem('navTheme');
+        if(stored && NAV_THEMES[stored]) applyNavTheme(stored);
+        else applyNavTheme('default');
+      } catch(e){ applyNavTheme('default'); }
+    }
+
+    // init
+    document.addEventListener('DOMContentLoaded', function(){
+      wireHero();
+      wireModelButtons();
+      restoreSelections();
+      wireButtonSounds();
+
+      // logout: clear stored selection
+      const logoutLink = document.getElementById('logoutLink');
+      if (logoutLink) {
+        logoutLink.addEventListener('click', function(){
+          try{ sessionStorage.removeItem('selectedModelBg'); }catch(e){}
+          document.body.classList.remove(...Object.values(MODEL_CLASSES));
+          document.body.classList.add('public-bg');
+        });
+      }
+    });
+
+  })();
+  </script>
+</body>
+</html>
